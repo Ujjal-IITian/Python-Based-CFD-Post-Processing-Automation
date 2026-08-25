@@ -2,7 +2,7 @@
 
 ## Overview
 
-Python-based automation tool for extracting CFD data from multiple Excel files and generating **Tecplot-compatible `.plt` files** for post-processing.
+Python-based automation tool for extracting CFD data from multiple Excel files and generating **Tecplot-compatible files** for post-processing.
 
 ## Tools
 
