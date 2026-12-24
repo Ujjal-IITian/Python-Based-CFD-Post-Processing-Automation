@@ -1,0 +1,50 @@
+import pandas as pd
+import numpy as np
+import os
+
+if (azi:=input('finding azimuthal velocity y/n:-').lower())=='y':
+    arc_length=input(' non diemnsional arc length column name:-')
+    nond_u=input('non dimensional velocity column name:-')
+else:
+    print('no azimuthal velocity calculation')
+  
+
+for i in os.listdir():
+        if i[-4:]=='.csv':
+            file=i[:-4]
+            a=pd.read_csv(f'{file}.csv')
+            try:
+                
+                if nond_u in a.columns:
+                    if arc_length in a.columns:
+                        z=a.loc[:,[f'{arc_length}',f'{nond_u}']]
+                        z.to_csv(f'{file}_azimuthal_velocity.csv',index=False)
+                        z.to_csv(f'{file}_azimuthal_velocity.plt',index=False)
+
+                b=a.loc[:,['Points:0','Points:1','u']]
+                b.to_csv(f'{file}_velocity_contour.csv',index=False)
+                b.to_csv(f'{file}_velocity_contour.plt',index=False)
+                
+                c=a.loc[:,['Points:0','Points:1','U:0','U:1']]
+                c.to_csv(f'{file}_streamlines.csv',index=False)
+                c.to_csv(f'{file}_streamlines.plt',index=False)
+        
+                d=a.loc[:,['Points:0','Points:1','vor']]
+                d.to_csv(f'{file}_vorticity.csv',index=False)
+                d.to_csv(f'{file}_vorticity.plt',index=False)
+        
+                e=a.loc[:,['Points:0','Points:1','total conc']]
+                e.to_csv(f'{file}_total_concentration.csv',index=False)
+                e.to_csv(f'{file}_total_concentration.plt',index=False)
+        
+                f=a.loc[:,['Points:0','Points:1','charge density']]
+                f.to_csv(f'{file}_charge_density.csv',index=False)
+                f.to_csv(f'{file}_charge_density.plt',index=False)
+        
+                g=a.loc[:,['Points:0','Points:1','shear stress']]
+                g.to_csv(f'{file}_shear_stress.csv',index=False)
+                g.to_csv(f'{file}_shear_stress.plt',index=False)
+        
+            except :
+                continue
+    
