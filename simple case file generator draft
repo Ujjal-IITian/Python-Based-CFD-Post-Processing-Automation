@@ -1,0 +1,593 @@
+import os
+import shutil
+import re
+
+current_path=os.getcwd()
+
+# Take the main folder name as input
+main_folder = input("Enter the case folder name: ")
+
+# K values
+k_values = ["K6", "K8", "K10"]
+
+# V folders
+v_values = ["v1", "v2", "v3", "v4", "v5"]
+
+# Create the main folder
+os.makedirs(main_folder, exist_ok=True)
+
+# Create K folders and V subfolders
+for k in k_values:
+    k_path = os.path.join(main_folder, k)
+    os.makedirs(k_path, exist_ok=True)
+
+    for v in v_values:
+        v_path = os.path.join(k_path, v)
+        os.makedirs(v_path, exist_ok=True)
+
+print("case structure created successfully")
+#move to the starting path location
+os.chdir(current_path)
+
+
+# Main folder
+main_folder = input("Enter the case folder name: ")
+
+# Source directory that you want to copy
+source_folder = input("Enter the path of the copy directory: ")
+
+# K folders
+k_values = ["K6", "K8", "K10"]
+
+# V folders
+v_values = ["v1", "v2", "v3", "v4", "v5"]
+
+# Check whether source directory exists
+if not os.path.isdir(source_folder):
+    print("Error: copy directory does not exist.")
+    exit()
+
+# Go through K6, K8 and K10
+for k in k_values:
+
+    # Go through v1, v2, v3, v4 and v5
+    for v in v_values:
+
+        destination = os.path.join(main_folder, k, v)
+
+        # Copy everything inside source_folder
+        for item in os.listdir(source_folder):
+
+            source_item = os.path.join(source_folder, item)
+            destination_item = os.path.join(destination, item)
+
+            if os.path.isdir(source_item):
+                shutil.copytree(
+                    source_item,
+                    destination_item,
+                    dirs_exist_ok=True
+                )
+
+            else:
+                shutil.copy2(source_item, destination_item)
+
+        print(f"Copied to: {destination}")
+
+print("\nAll files and directories copied successfully")
+
+
+# ============================================================
+# FUNCTION TO UPDATE AN OPENFOAM FIELD
+# ============================================================
+
+def update_foam_field(
+        file_path,
+        internal_value=None,
+        boundary_values=None):
+
+    if boundary_values is None:
+        boundary_values = {}
+
+    # --------------------------------------------------------
+    # Read file
+    # --------------------------------------------------------
+
+    with open(file_path, 'r') as f:
+        content = f.read()
+
+    # --------------------------------------------------------
+    # Change internalField
+    # --------------------------------------------------------
+
+    if internal_value is not None:
+
+        pattern = r'(internalField\s+uniform\s+)[^;]+;'
+
+        replacement = rf'\g<1>{internal_value};'
+
+        content = re.sub(
+            pattern,
+            replacement,
+            content
+        )
+
+    # --------------------------------------------------------
+    # Change boundary values
+    # --------------------------------------------------------
+
+    for patch_name, new_val in boundary_values.items():
+
+        escaped_patch = re.escape(
+            patch_name.strip('"')
+        )
+
+        pattern = (
+            rf'(["\']?{escaped_patch}["\']?'
+            rf'\s*\{{[^}}]*?value\s+uniform\s+)'
+            rf'[^;]+(;)'
+        )
+
+        if re.search(pattern, content):
+
+            content = re.sub(
+                pattern,
+                rf'\g<1>{new_val}\g<2>',
+                content
+            )
+
+        else:
+
+            print(
+                f"WARNING: Patch '{patch_name}' "
+                f"was not found in:"
+            )
+
+            print(file_path)
+
+    # --------------------------------------------------------
+    # Save file
+    # --------------------------------------------------------
+
+    with open(file_path, 'w') as f:
+        f.write(content)
+
+    print(f"Updated: {file_path}")
+
+# ============================================================
+# FUNCTION TO ASK ALL VALUES FOR ONE FIELD
+# ============================================================
+
+def ask_field_values(field_name):
+
+    print("\n------------------------------------------")
+    print(f"Enter values for {field_name}")
+    print("------------------------------------------")
+
+    print(
+        'For vector fields use format: (0 0 0)'
+    )
+
+    internal_value = input(
+        "Enter internal field value: "
+    ).strip()
+
+    patch_updates = {
+
+        "elecNorth": input(
+            "Enter elecNorth value: "
+        ).strip(),
+
+        "elecSouth": input(
+            "Enter elecSouth value: "
+        ).strip(),
+
+        "cylinder2": input(
+            "Enter cylinder2 value: "
+        ).strip(),
+
+        "cylinder1": input(
+            "Enter cylinder1 value: "
+        ).strip(),
+
+        "wall.*": input(
+            "Enter wall value: "
+        ).strip(),
+
+    }
+
+    return internal_value, patch_updates
+
+
+# ============================================================
+# MAIN PROGRAM
+# ============================================================
+
+print("\n")
+print("==============================================")
+print("       OPENFOAM AUTOMATED PREPROCESSING")
+print("==============================================")
+print("\n")
+
+
+# ============================================================
+# 1. ASK FOR c1 DIRECTORY
+# ============================================================
+
+main_directory = input(
+    "Enter the path of case directory: "
+).strip()
+
+
+if not os.path.isdir(main_directory):
+
+    print("\nERROR: case directory does not exist.")
+    exit()
+
+
+# ============================================================
+# 2. ASK PSI VALUES FOR v1-v5
+# ============================================================
+
+print("\n")
+print("==============================================")
+print("              ENTER psi VALUES")
+print("==============================================")
+
+print(
+    "\nThese psi values will be reused for "
+    "K6, K8 and K10."
+)
+
+print(
+    "\nEach V folder has its own complete psi "
+    "configuration."
+)
+
+
+psi_data = {}
+
+
+for v in ["v1", "v2", "v3", "v4", "v5"]:
+
+    print("\n")
+    print("==============================================")
+    print(f"                    {v}")
+    print("==============================================")
+
+    psi_internal, psi_boundary = ask_field_values("psi")
+
+    psi_data[v] = {
+
+        "internal": psi_internal,
+
+        "boundary": psi_boundary
+
+    }
+
+
+# ============================================================
+# 3. PROCESS K6, K8 AND K10
+# ============================================================
+
+for k in ["K6", "K8", "K10"]:
+
+    print("\n\n")
+    print("##############################################")
+    print(f"                    {k}")
+    print("##############################################")
+
+
+    # ========================================================
+    # ASK cCation VALUES ONCE FOR THIS K
+    # ========================================================
+
+    print("\n")
+    print("----------------------------------------------")
+    print(f"             {k} : cCation")
+    print("----------------------------------------------")
+
+    cCation_internal, cCation_boundary = \
+        ask_field_values("cCation")
+
+
+    # ========================================================
+    # ASK cAnion VALUES ONCE FOR THIS K
+    # ========================================================
+
+    print("\n")
+    print("----------------------------------------------")
+    print(f"             {k} : cAnion")
+    print("----------------------------------------------")
+
+    cAnion_internal, cAnion_boundary = \
+        ask_field_values("cAnion")
+
+
+    # ========================================================
+    # PROCESS v1-v5
+    # ========================================================
+
+    for v in ["v1", "v2", "v3", "v4", "v5"]:
+
+        print("\n")
+        print("==============================================")
+        print(f"          PROCESSING {k}/{v}")
+        print("==============================================")
+
+
+        # ----------------------------------------------------
+        # Path to NernstPlanckCoupled/0
+        # ----------------------------------------------------
+
+        field_directory = os.path.join(
+            main_directory,
+            k,
+            v,
+            "NernstPlanckCoupled",
+            "0"
+        )
+
+
+        # ----------------------------------------------------
+        # Check directory
+        # ----------------------------------------------------
+
+        if not os.path.isdir(field_directory):
+
+            print(
+                "WARNING: Directory does not exist:"
+            )
+
+            print(field_directory)
+
+            continue
+
+
+        # ====================================================
+        # PSI
+        # ====================================================
+
+        psi_file = os.path.join(
+            field_directory,
+            "psi"
+        )
+
+
+        if os.path.isfile(psi_file):
+
+            update_foam_field(
+
+                file_path=psi_file,
+
+                internal_value=psi_data[v]["internal"],
+
+                boundary_values=psi_data[v]["boundary"]
+
+            )
+
+        else:
+
+            print(
+                "WARNING: psi file not found:"
+            )
+
+            print(psi_file)
+
+
+        # ====================================================
+        # cCation
+        # ====================================================
+
+        cCation_file = os.path.join(
+            field_directory,
+            "cCation"
+        )
+
+
+        if os.path.isfile(cCation_file):
+
+            update_foam_field(
+
+                file_path=cCation_file,
+
+                internal_value=cCation_internal,
+
+                boundary_values=cCation_boundary
+
+            )
+
+        else:
+
+            print(
+                "WARNING: cCation file not found:"
+            )
+
+            print(cCation_file)
+
+
+        # ====================================================
+        # cAnion
+        # ====================================================
+
+        cAnion_file = os.path.join(
+            field_directory,
+            "cAnion"
+        )
+
+
+        if os.path.isfile(cAnion_file):
+
+            update_foam_field(
+
+                file_path=cAnion_file,
+
+                internal_value=cAnion_internal,
+
+                boundary_values=cAnion_boundary
+
+            )
+
+        else:
+
+            print(
+                "WARNING: cAnion file not found:"
+            )
+
+            print(cAnion_file)
+
+
+# ============================================================
+# 4. ASK WHETHER TO CHANGE p AND U
+# ============================================================
+
+
+print("\n\n")
+print("==============================================")
+print("             OPTIONAL p")
+print("==============================================")
+
+change_p = input(
+    "\nDo you want to change p? (yes/no): "
+).strip().lower()
+
+
+if change_p in ["yes", "y"]:
+
+    print("\n")
+    print("==============================================")
+    print("                 p VALUES")
+    print("==============================================")
+
+    p_internal, p_boundary = ask_field_values("p")
+
+    for lam in ["lambda1", "lambda2", "lambda3"]:
+
+        for v in ["v1", "v2", "v3", "v4", "v5"]:
+
+            print("\n")
+            print("----------------------------------------------")
+            print(f"Updating p → {lam}/{v}")
+            print("----------------------------------------------")
+
+            field_directory = os.path.join(
+                main_directory,
+                lam,
+                v,
+                "NernstPlanckCoupled",
+                "0"
+            )
+
+            if not os.path.isdir(field_directory):
+
+                print(
+                    "WARNING: Directory does not exist:"
+                )
+
+                print(field_directory)
+
+                continue
+
+            p_file = os.path.join(
+                field_directory,
+                "p"
+            )
+
+            if os.path.isfile(p_file):
+
+                update_foam_field(
+                    file_path=p_file,
+                    internal_value=p_internal,
+                    boundary_values=p_boundary
+                )
+
+            else:
+
+                print(
+                    "WARNING: p file not found:"
+                )
+
+                print(p_file)
+
+else:
+
+    print("\nSkipping p modification.")
+
+
+print("\n\n")
+print("==============================================")
+print("             OPTIONAL U")
+print("==============================================")
+
+change_U = input(
+    "\nDo you want to change U? (yes/no): "
+).strip().lower()
+
+
+if change_U in ["yes", "y"]:
+
+    print("\n")
+    print("==============================================")
+    print("                 U VALUES")
+    print("==============================================")
+
+    U_internal, U_boundary = ask_field_values("U")
+
+    for lam in ["lambda1", "lambda2", "lambda3"]:
+
+        for v in ["v1", "v2", "v3", "v4", "v5"]:
+
+            print("\n")
+            print("----------------------------------------------")
+            print(f"Updating U → {lam}/{v}")
+            print("----------------------------------------------")
+
+            field_directory = os.path.join(
+                main_directory,
+                lam,
+                v,
+                "NernstPlanckCoupled",
+                "0"
+            )
+
+            if not os.path.isdir(field_directory):
+
+                print(
+                    "WARNING: Directory does not exist:"
+                )
+
+                print(field_directory)
+
+                continue
+
+            U_file = os.path.join(
+                field_directory,
+                "U"
+            )
+
+            if os.path.isfile(U_file):
+
+                update_foam_field(
+                    file_path=U_file,
+                    internal_value=U_internal,
+                    boundary_values=U_boundary
+                )
+
+            else:
+
+                print(
+                    "WARNING: U file not found:"
+                )
+
+                print(U_file)
+
+else:
+
+    print("\nSkipping U modification.")
+
+
+print("\n\n")
+print("==============================================")
+print("       ALL CASES PROCESSED SUCCESSFULLY")
+print("==============================================")
+print("\n")
+
