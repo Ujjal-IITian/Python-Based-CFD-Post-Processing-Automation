@@ -1,0 +1,76 @@
+import re
+import os
+path=os.getcwd()
+def update_foam_field(file_path, output_path=None, internal_value=None, boundary_values=None):
+    
+    if boundary_values is None:                             
+        boundary_values = {}
+        
+    with open(file_path, 'r') as f:
+        content = f.read()
+
+   
+    if internal_value is not None:
+        pattern = r'(internalField\s+uniform\s+)[^;]+;'   
+        replacement = rf'\g<1>{internal_value};'         
+        content = re.sub(pattern, replacement, content)   
+
+    for patch_name, new_val in boundary_values.items():
+        escaped_patch = re.escape(patch_name.strip('"'))
+        
+       
+        pattern = rf'(["\']?{escaped_patch}["\']?\s*\{{[^}}]*?value\s+uniform\s+)[^;]+(;)'
+        
+        if re.search(pattern, content):
+            content = re.sub(pattern, rf'\g<1>{new_val}\g<2>', content)
+        else:
+            print(f"Warning: Patch '{patch_name}' with fixedValue entry was not found in file.")
+   
+    target_path = output_path if output_path else file_path
+    with open(target_path, 'w') as f:
+        f.write(content)
+        
+    print(f"Successfully updated file saved to: {target_path}")
+print('both scalar and vector fields accepted, for vector use string, (0 0 0)')
+new_internal =input('enter internal field value:-')                
+patch_updates = {
+                        "elecNorth":input('enter elecNorth value:-'),
+                        "elecSouth":input('enter elecSouth value:-'),
+                        "cylinder2": input('enter cylinder2 value:-'),
+                        "cylinder1": input('enter cylinder1 value:-'),
+                        "wall.*": input('enter wall value:-'),
+                        
+                }
+
+change_file=input('enter like "psi" :-')
+a={'k6','k8','k10'}
+
+print(os.listdir())
+for i in os.listdir():
+    if os.path.isdir(i):
+        if i in a:
+            psi_dir=os.path.join(path,i,'NernstPlanckCoupled','0')
+            if os.path.exists(psi_dir):
+                os.chdir(psi_dir)
+                update_foam_field(file_path=change_file,
+                        internal_value=new_internal, 
+                        boundary_values=patch_updates
+                    )
+                os.chdir(path)
+
+
+
+
+
+
+
+
+
+'''
+    new_internal = 0.25
+    
+    patch_updates = {
+        "elecNorth": 2.500000,
+        "elecSouth": -2.500000,
+        "cylinder2": 0.05,
+        "cylinder1": 0.15,'''
